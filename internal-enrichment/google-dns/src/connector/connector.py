@@ -175,7 +175,9 @@ class GoogleDNSConnector:
         sent_bundle = False
         try:
             domain = data["enrichment_entity"]
+            is_playbook = self.helper.playbook is not None
             errors = []
+            new_objects = []
 
             for record_type, get_records, build_objects in (
                 ("NS", self.dns_client.ns, self._build_nameservers),
@@ -200,9 +202,22 @@ class GoogleDNSConnector:
                     continue
                 if any(records):
                     objects = build_objects(domain, records)
-                    bundle = Bundle(objects=objects).serialize()
-                    sent_bundle = True
-                    self.helper.send_stix2_bundle(bundle)
+                    if is_playbook:
+                        # A playbook step expects a single bundle, sent below
+                        new_objects.extend(objects)
+                    else:
+                        self.helper.send_stix2_bundle(
+                            Bundle(objects=objects).serialize()
+                        )
+
+            if is_playbook:
+                # Always exactly one bundle: the original objects, then the new ones.
+                # A copy is passed because stix2_create_bundle changes its argument.
+                bundle = self.helper.stix2_create_bundle(
+                    list(data["stix_objects"]) + new_objects
+                )
+                sent_bundle = True
+                self.helper.send_stix2_bundle(bundle)
 
             if errors:
                 raise errors[0]
