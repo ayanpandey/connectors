@@ -5,6 +5,19 @@ import time
 from pycti import OpenCTIConnectorHelper
 from settings import ConnectorSettings
 
+# The selection list is only used to get each entity's id and type; every
+# entity is then read in full by its own reader, so list nothing else.
+SELECTION_LIST_ATTRIBUTES = """
+    ... on StixObject {
+        id
+        entity_type
+    }
+    ... on BasicRelationship {
+        id
+        entity_type
+    }
+"""
+
 
 class ExportFileStix:
     def __init__(self):
@@ -117,7 +130,9 @@ class ExportFileStix:
             list_filters = "selected_ids"
             entities_list = []
             stix_objects = self.helper.api_impersonate.opencti_stix_object_or_stix_relationship.list(
-                filters=main_filter, getAll=True
+                filters=main_filter,
+                getAll=True,
+                customAttributes=SELECTION_LIST_ATTRIBUTES,
             )
             for stix_object_result in stix_objects:
                 if entity_type == "stix-core-relationship":
